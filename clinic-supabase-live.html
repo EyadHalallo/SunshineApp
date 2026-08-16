@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Clinic Booking Portal — Supabase Edition</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f4f7f6;
+    color: #1a2b2e;
+    margin: 0;
+    padding: 32px 16px;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .view-switch { display: flex; gap: 6px; background: #fff; border: 1px solid #e3e8e6; border-radius: 10px; padding: 4px; margin-bottom: 20px; }
+  .view-btn { flex: 1; padding: 9px; border: none; background: transparent; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: #6b7c7a; }
+  .view-btn.active { background: #0f6e56; color: #fff; }
+  .eyebrow { font-size: 13px; color: #6b7c7a; letter-spacing: 0.4px; text-transform: uppercase; margin: 0; }
+  .card { background: #fff; border: 1px solid #e3e8e6; border-radius: 12px; padding: 28px; margin-top: 16px; }
+  h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 14px; color: #6b7c7a; margin: 0 0 20px; }
+  .option { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; padding: 16px; border: 1px solid #e3e8e6; border-radius: 10px; background: #fafcfb; cursor: pointer; font: inherit; color: inherit; margin-bottom: 10px; }
+  .option:hover { border-color: #0f6e56; }
+  .option-title { font-weight: 600; margin: 0; font-size: 15px; }
+  .option-desc { font-size: 13px; color: #6b7c7a; margin: 2px 0 0; }
+  .badge { font-size: 12px; background: #e1f5ee; color: #085041; padding: 3px 8px; border-radius: 6px; margin-left: auto; }
+  .back-row { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; cursor: pointer; font-size: 13px; color: #6b7c7a; }
+  .provider-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .provider-pill { padding: 8px 14px; border-radius: 20px; border: 1px solid #e3e8e6; background: #fff; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .provider-pill.active { border-color: #0f6e56; background: #e1f5ee; color: #085041; }
+  .time-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .time-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid #e3e8e6; background: #fff; font-size: 13px; cursor: pointer; }
+  .field { margin-bottom: 14px; }
+  .field label { font-size: 12px; color: #6b7c7a; display: block; margin-bottom: 5px; }
+  .field input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #e3e8e6; font-size: 14px; }
+  .field input.error { border-color: #c0392b; }
+  .primary-btn { width: 100%; margin-top: 22px; padding: 13px; border-radius: 10px; border: none; background: #0f6e56; color: #fff; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .secondary-btn { margin-top: 20px; padding: 10px 18px; border-radius: 10px; border: 1px solid #e3e8e6; background: #fff; font-size: 13px; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat { background: #fafcfb; border-radius: 8px; padding: 14px; }
+  .stat-label { font-size: 12px; color: #6b7c7a; margin: 0; }
+  .stat-value { font-size: 22px; font-weight: 600; margin: 4px 0 0; }
+  .appt-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #eef1f0; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #e1f5ee; color: #085041; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .badge2 { font-size: 12px; padding: 3px 10px; border-radius: 12px; }
+  .badge-confirmed { background: #e1f5ee; color: #085041; }
+  .badge-pending { background: #fdf3dc; color: #7a5a10; }
+  .empty { text-align: center; padding: 30px 0; color: #9aa6a4; font-size: 13px; }
+  .setup-banner { background: #fdf3dc; border: 1px solid #f0dfab; border-radius: 10px; padding: 16px 18px; font-size: 13px; color: #7a5a10; margin-bottom: 20px; line-height: 1.6; }
+  .setup-banner code { background: #fff; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .error-banner { background: #fbe9e7; border: 1px solid #f0b7ac; color: #9b3a2e; border-radius: 10px; padding: 14px 16px; font-size: 13px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <script>
+    window.SUPABASE_URL = "https://tczjsodssdugmpolebar.supabase.co";
+    window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjempzb2Rzc2R1Z21wb2xlYmFyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4ODkyMzgsImV4cCI6MjEwMjQ2NTIzOH0.PmJ5hk5BMFXavg-qDy3Er9Qy1bGlFmDKUXrekxsnqx0";
+  </script>
+
+  <div id="setupBanner"></div>
+
+  <div class="view-switch">
+    <button class="view-btn active" id="btnPatient">Patient booking</button>
+    <button class="view-btn" id="btnStaff">Staff dashboard</button>
+  </div>
+
+  <div id="patientView">
+    <div class="eyebrow">Book a treatment</div>
+    <div class="card" id="patientCard"><div class="empty">Loading...</div></div>
+  </div>
+
+  <div id="staffView" style="display:none;">
+    <div class="card">
+      <div id="clinicSelect" style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;"></div>
+      <div class="stats" id="stats"></div>
+      <p style="font-size:14px;font-weight:600;margin:0 0 10px;">Bookings</p>
+      <div id="schedule"><div class="empty">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const configured = window.SUPABASE_URL && window.SUPABASE_ANON_KEY;
+let supabase = null;
+
+if (configured) {
+  supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+} else {
+  document.getElementById("setupBanner").innerHTML =
+    '<div class="setup-banner"><strong>Not connected yet.</strong> This is the real Supabase-integrated version of the booking portal &mdash; it just needs credentials. Open this file, find <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> near the top, and fill them in from your Supabase project&#39;s Settings &gt; API page. Run <code>schema.sql</code> against that project first so the tables exist. Once both are set, save and reopen this file &mdash; it will load real data instead of this message.</div>';
+}
+
+let pState = { step: 0, clinicId: null, treatmentId: null, providerId: null, slotId: null, time: null };
+let cache = { clinics: [], treatments: [] };
+let activeClinic = null;
+
+async function loadClinics() {
+  const { data, error } = await supabase.from("clinics").select("*").order("name");
+  if (error) throw error;
+  cache.clinics = data;
+}
+
+async function loadTreatments() {
+  const { data, error } = await supabase.from("treatments").select("*").order("name");
+  if (error) throw error;
+  cache.treatments = data;
+}
+
+async function loadProviders(clinicId) {
+  const { data, error } = await supabase.from("providers").select("*").eq("clinic_id", clinicId);
+  if (error) throw error;
+  return data;
+}
+
+async function loadOpenSlots(providerId, treatmentId) {
+  const { data, error } = await supabase
+    .from("time_slots")
+    .select("*")
+    .eq("provider_id", providerId)
+    .eq("treatment_id", treatmentId)
+    .eq("is_booked", false)
+    .order("starts_at");
+  if (error) throw error;
+  return data;
+}
+
+async function createBooking(slotId, name, email) {
+  // Atomic RPC: locks the slot row, checks is_booked, inserts the booking,
+  // and flips is_booked to true — all inside one Postgres transaction.
+  // This replaces the old two-call insert-then-update, which let two
+  // patients both pass the is_booked=false check before either write
+  // landed and double-book the same slot.
+  const { data: booking, error } = await supabase.rpc("book_slot", {
+    p_slot_id: slotId,
+    p_patient_name: name,
+    p_patient_email: email
+  });
+  if (error) {
+    if (error.message && error.message.indexOf("already booked") !== -1) {
+      throw new Error("Sorry, that slot was just taken. Please pick another time.");
+    }
+    throw error;
+  }
+  return booking;
+}
+
+function showError(container, err) {
+  container.innerHTML = '<div class="error-banner">Something went wrong: ' + (err.message || err) + '</div>' + container.innerHTML;
+}
+
+function pSet(patch) { pState = Object.assign({}, pState, patch); renderPatient(); }
+
+async function renderPatient() {
+  const card = document.getElementById("patientCard");
+  if (!configured) { card.innerHTML = '<div class="empty">Connect Supabase above to load real clinics.</div>'; return; }
+
+  try {
+    if (pState.step === 0) {
+      if (cache.clinics.length === 0) await loadClinics();
+      card.innerHTML = '<h2>Choose a clinic</h2><p class="sub">Select the location for your appointment.</p>' +
+        cache.clinics.map(function(c) {
+          return '<button class="option" data-clinic="' + c.id + '"><span><p class="option-title">' + c.name + '</p><p class="option-desc">' + (c.city || "") + ' · ' + (c.devices || []).join(", ") + '</p></span></button>';
+        }).join("");
+      card.querySelectorAll("[data-clinic]").forEach(function(btn) {
+        btn.addEventListener("click", function() { pSet({ clinicId: btn.dataset.clinic, providerId: null, step: 1 }); });
+      });
+    }
+
+    if (pState.step === 1) {
+      if (cache.treatments.length === 0) await loadTreatments();
+      card.innerHTML = '<div class="back-row" id="back">← Back</div><h2>Choose a treatment</h2><p class="sub">What is this appointment for?</p>' +
+        cache.treatments.map(function(t) {
+          var dep = t.deposit_cents > 0 ? '<span class="badge">$' + (t.deposit_cents / 100).toFixed(0) + ' deposit</span>' : '';
+          return '<button class="option" data-treatment="' + t.id + '"><span><p class="option-title">' + t.name + '</p><p class="option-desc">' + (t.description || "") + ' · ' + t.duration_minutes + ' min</p></span>' + dep + '</button>';
+        }).join("");
+      card.querySelector("#back").addEventListener("click", function() { pSet({ step: 0 }); });
+      card.querySelectorAll("[data-treatment]").forEach(function(btn) {
+        btn.addEventListener("click", function() { pSet({ treatmentId: btn.dataset.treatment, step: 2 }); });
+      });
+    }
+
+    if (pState.step === 2) {
+      const providers = await loadProviders(pState.clinicId);
+      card.innerHTML = '<div class="back-row" id="back">← Back</div><h2>Choose a provider and time</h2><p class="sub">Pick who you’d like to see, then an open slot.</p>' +
+        '<div class="provider-row">' + providers.map(function(p) {
+          return '<button class="provider-pill" data-provider="' + p.id + '">' + p.full_name + ' · ' + (p.role || "") + '</button>';
+        }).join("") + '</div><div id="slotArea"><div class="empty">Select a provider to see availability.</div></div>';
+      card.querySelector("#back").addEventListener("click", function() { pSet({ step: 1 }); });
+      card.querySelectorAll("[data-provider]").forEach(function(btn) {
+        btn.addEventListener("click", async function() {
+          pState.providerId = btn.dataset.provider;
+          card.querySelectorAll(".provider-pill").forEach(function(b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          const slotArea = document.getElementById("slotArea");
+          slotArea.innerHTML = '<div class="empty">Loading availability...</div>';
+          const slots = await loadOpenSlots(pState.providerId, pState.treatmentId);
+          if (slots.length === 0) {
+            slotArea.innerHTML = '<div class="empty">No open slots for this provider and treatment right now.</div>';
+            return;
+          }
+          slotArea.innerHTML = '<div class="time-row">' + slots.map(function(s) {
+            const d = new Date(s.starts_at);
+            const label = d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+            return '<button class="time-btn" data-slot="' + s.id + '" data-label="' + label + '">' + label + '</button>';
+          }).join("") + '</div>';
+          slotArea.querySelectorAll("[data-slot]").forEach(function(sbtn) {
+            sbtn.addEventListener("click", function() { pSet({ slotId: sbtn.dataset.slot, time: sbtn.dataset.label, step: 3 }); });
+          });
+        });
+      });
+    }
+
+    if (pState.step === 3) {
+      card.innerHTML = '<div class="back-row" id="back">← ' + pState.time + '</div><h2>Patient details</h2><p class="sub">We’ll send confirmation to this email.</p>' +
+        '<div class="field"><label>Full name</label><input id="name" placeholder="Jane Smith" /></div>' +
+        '<div class="field"><label>Email</label><input id="email" placeholder="jane@email.com" /></div>' +
+        '<button class="primary-btn" id="submit">Confirm booking</button>';
+      card.querySelector("#back").addEventListener("click", function() { pSet({ step: 2 }); });
+      card.querySelector("#submit").addEventListener("click", async function(e) {
+        const name = card.querySelector("#name").value;
+        const email = card.querySelector("#email").value;
+        const nameOk = name.trim().length > 0;
+        const emailOk = /^\S+@\S+\.\S+$/.test(email);
+        card.querySelector("#name").classList.toggle("error", !nameOk);
+        card.querySelector("#email").classList.toggle("error", !emailOk);
+        if (!nameOk || !emailOk) return;
+        e.target.disabled = true;
+        e.target.textContent = "Booking...";
+        try {
+          await createBooking(pState.slotId, name, email);
+          pSet({ step: 4 });
+        } catch (err) {
+          e.target.disabled = false;
+          e.target.textContent = "Confirm booking";
+          showError(card, err);
+        }
+      });
+    }
+
+    if (pState.step === 4) {
+      card.innerHTML = '<div style="text-align:center;"><h2>Booking confirmed</h2><p class="sub">This is saved in your live Supabase database now.</p>' +
+        '<button class="secondary-btn" id="restart">Book another</button> <button class="secondary-btn" id="toStaff">View staff dashboard →</button></div>';
+      card.querySelector("#restart").addEventListener("click", function() {
+        pState = { step: 0, clinicId: null, treatmentId: null, providerId: null, slotId: null, time: null };
+        renderPatient();
+      });
+      card.querySelector("#toStaff").addEventListener("click", function() { switchView("staff"); });
+    }
+  } catch (err) {
+    showError(card, err);
+  }
+}
+
+async function renderStaff() {
+  if (!configured) return;
+  const clinicSelect = document.getElementById("clinicSelect");
+  const statsEl = document.getElementById("stats");
+  const scheduleEl = document.getElementById("schedule");
+
+  try {
+    if (cache.clinics.length === 0) await loadClinics();
+    if (!activeClinic && cache.clinics[0]) activeClinic = cache.clinics[0].id;
+
+    clinicSelect.innerHTML = cache.clinics.map(function(c) {
+      return '<button class="provider-pill' + (c.id === activeClinic ? " active" : "") + '" data-c="' + c.id + '">' + c.name + '</button>';
+    }).join("");
+    clinicSelect.querySelectorAll("[data-c]").forEach(function(btn) {
+      btn.addEventListener("click", function() { activeClinic = btn.dataset.c; renderStaff(); });
+    });
+
+    const providersRes = await supabase.from("providers").select("id, full_name").eq("clinic_id", activeClinic);
+    const providers = providersRes.data || [];
+    const providerIds = providers.map(function(p) { return p.id; });
+    let bookings = [];
+    if (providerIds.length > 0) {
+      const res = await supabase
+        .from("bookings")
+        .select("*, time_slots!inner(starts_at, provider_id, treatments(name))")
+        .in("time_slots.provider_id", providerIds)
+        .order("created_at", { ascending: false });
+      if (res.error) throw res.error;
+      bookings = res.data || [];
+    }
+
+    const clinicName = (cache.clinics.find(function(c) { return c.id === activeClinic; }) || {}).name || "";
+    statsEl.innerHTML =
+      '<div class="stat"><p class="stat-label">Total bookings</p><p class="stat-value">' + bookings.length + '</p></div>' +
+      '<div class="stat"><p class="stat-label">Confirmed</p><p class="stat-value">' + bookings.filter(function(b) { return b.status === "confirmed"; }).length + '</p></div>' +
+      '<div class="stat"><p class="stat-label">Providers</p><p class="stat-value">' + providerIds.length + '</p></div>' +
+      '<div class="stat"><p class="stat-label">Clinic</p><p class="stat-value" style="font-size:14px;">' + clinicName + '</p></div>';
+
+    if (bookings.length === 0) {
+      scheduleEl.innerHTML = '<div class="empty">No bookings yet for this clinic.</div>';
+      return;
+    }
+    scheduleEl.innerHTML = bookings.map(function(b) {
+      const initials = (b.patient_name || "").split(" ").filter(Boolean).slice(0, 2).map(function(w) { return w[0].toUpperCase(); }).join("");
+      const when = b.time_slots ? new Date(b.time_slots.starts_at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+      const treatmentName = b.time_slots && b.time_slots.treatments ? b.time_slots.treatments.name : "";
+      return '<div class="appt-row"><div class="avatar">' + initials + '</div><div style="flex:1;"><p style="margin:0;font-size:14px;">' + b.patient_name + '</p><p style="margin:2px 0 0;font-size:12px;color:#6b7c7a;">' + treatmentName + ' · ' + when + '</p></div><span class="badge2 ' + (b.status === "confirmed" ? "badge-confirmed" : "badge-pending") + '">' + b.status + '</span></div>';
+    }).join("");
+  } catch (err) {
+    scheduleEl.innerHTML = '<div class="error-banner">Couldn’t load bookings: ' + err.message + '</div>';
+  }
+}
+
+function switchView(view) {
+  const isPatient = view === "patient";
+  document.getElementById("patientView").style.display = isPatient ? "block" : "none";
+  document.getElementById("staffView").style.display = isPatient ? "none" : "block";
+  document.getElementById("btnPatient").classList.toggle("active", isPatient);
+  document.getElementById("btnStaff").classList.toggle("active", !isPatient);
+  if (isPatient) renderPatient(); else renderStaff();
+}
+
+document.getElementById("btnPatient").addEventListener("click", function() { switchView("patient"); });
+document.getElementById("btnStaff").addEventListener("click", function() { switchView("staff"); });
+
+renderPatient();
+</script>
+</body>
+</html>
